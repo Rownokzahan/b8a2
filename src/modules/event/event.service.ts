@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { pool } from "../../db";
 import type { UserRole } from "../auth/auth.service";
 import { AppError } from "../../utils/AppError";
@@ -70,25 +71,35 @@ const getSingleEventFromDB = async (id: number) => {
   return result.rows[0];
 };
 
+type EventUser = { id: number; role: UserRole };
+
+const lockOwnedEvent = async (
+  client: PoolClient,
+  id: number,
+  user: EventUser,
+) => {
+  const event = await client.query<{ organizer_id: number }>(
+    "SELECT organizer_id FROM events WHERE id = $1 FOR UPDATE",
+    [id],
+  );
+  if (!event.rows[0]) {
+    throw new AppError(404, "Event not found");
+  }
+  if (user.role !== "organizer" || event.rows[0].organizer_id !== user.id) {
+    throw new AppError(403, "Forbidden");
+  }
+};
+
 const updateEventInDB = async (
   id: number,
   payload: Partial<ICreateEvent>,
-  user: { id: number; role: UserRole },
+  user: EventUser,
 ) => {
   const client = await pool.connect();
   let releaseError: Error | undefined;
   try {
     await client.query("BEGIN");
-    const event = await client.query<{ organizer_id: number }>(
-      "SELECT organizer_id FROM events WHERE id = $1 FOR UPDATE",
-      [id],
-    );
-    if (!event.rows[0]) {
-      throw new AppError(404, "Event not found");
-    }
-    if (user.role !== "organizer" || event.rows[0].organizer_id !== user.id) {
-      throw new AppError(403, "Forbidden");
-    }
+    await lockOwnedEvent(client, id, user);
 
     const fields = [
       "title",
@@ -148,9 +159,46 @@ const updateEventInDB = async (
   }
 };
 
+const deleteEventFromDB = async (id: number, user: EventUser) => {
+  const client = await pool.connect();
+  let releaseError: Error | undefined;
+  try {
+    await client.query("BEGIN");
+    await lockOwnedEvent(client, id, user);
+
+    const confirmed = await client.query(
+      "SELECT 1 FROM bookings WHERE event_id = $1 AND status = $2 LIMIT 1",
+      [id, "confirmed"],
+    );
+    if (confirmed.rows.length) {
+      throw new AppError(
+        400,
+        "Event has confirmed bookings and cannot be deleted",
+      );
+    }
+
+    await client.query("DELETE FROM events WHERE id = $1", [id]);
+    await client.query("COMMIT");
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      releaseError =
+        rollbackError instanceof Error
+          ? rollbackError
+          : new Error("Rollback failed");
+      console.error("Event deletion rollback failed:", rollbackError);
+    }
+    throw error;
+  } finally {
+    client.release(releaseError);
+  }
+};
+
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
   getSingleEventFromDB,
   updateEventInDB,
+  deleteEventFromDB,
 };
