@@ -117,7 +117,40 @@ const getAllEvents = async (
   }
 };
 
+const getSingleEvent = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const rawId = req.params["id"];
+    const id =
+      typeof rawId === "string" && /^\d+$/.test(rawId) ? Number(rawId) : NaN;
+
+    if (!isPositiveInteger(id)) {
+      throw new AppError(400, "Validation Error", [
+        { field: "id", message: "ID must be a positive integer" },
+      ]);
+    }
+
+    const result = await eventService.getSingleEventFromDB(id);
+    if (!result) {
+      throw new AppError(404, "Event not found");
+    }
+
+    sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: "Event retrieved successfully",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const eventController = {
   createEvent,
   getAllEvents,
+  getSingleEvent,
 };
