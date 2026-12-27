@@ -9,66 +9,100 @@ import {
 } from "../../utils/validation";
 import sendResponse from "../../utils/sendResponse";
 
-const validateCreateEvent = (body: unknown): ICreateEvent => {
+const parseEventId = (rawId: unknown): number => {
+  const id =
+    typeof rawId === "string" && /^\d+$/.test(rawId) ? Number(rawId) : NaN;
+
+  if (!isPositiveInteger(id)) {
+    throw new AppError(400, "Validation Error", [
+      { field: "id", message: "ID must be a positive integer" },
+    ]);
+  }
+
+  return id;
+};
+
+const validateEvent = (
+  body: unknown,
+  partial = false,
+): Partial<ICreateEvent> => {
   const input =
     body && typeof body === "object" && !Array.isArray(body)
       ? (body as Record<string, unknown>)
       : {};
   const errors: ValidationIssue[] = [];
-  const title = typeof input["title"] === "string" ? input["title"].trim() : "";
-  const description =
-    typeof input["description"] === "string" ? input["description"].trim() : "";
-  const category =
-    typeof input["category"] === "string" ? input["category"].trim() : "";
-  const location =
-    typeof input["location"] === "string" ? input["location"].trim() : "";
-  const date = input["date"];
-  const totalSeats = input["total_seats"];
-  const price = input["price"];
+  const payload: Partial<ICreateEvent> = {};
+  const hasField = (field: string) =>
+    Object.prototype.hasOwnProperty.call(input, field);
 
-  for (const [field, value] of Object.entries({ title, category, location })) {
-    if (!isNonEmptyString(value) || value.length > 255) {
+  for (const field of [
+    "title",
+    "description",
+    "category",
+    "location",
+  ] as const) {
+    if (partial && !hasField(field)) continue;
+    const value = typeof input[field] === "string" ? input[field].trim() : "";
+    if (
+      !isNonEmptyString(value) ||
+      (field !== "description" && value.length > 255)
+    ) {
       errors.push({
         field,
-        message: "Required and must be at most 255 characters",
+        message:
+          field === "description"
+            ? "Description is required"
+            : "Required and must be at most 255 characters",
       });
+    } else {
+      payload[field] = value;
     }
   }
-  if (!isNonEmptyString(description)) {
-    errors.push({ field: "description", message: "Description is required" });
+
+  if (!partial || hasField("date")) {
+    const date = input["date"];
+    if (!isValidDateString(date)) {
+      errors.push({
+        field: "date",
+        message: "A valid ISO date and time is required",
+      });
+    } else {
+      payload.date = date;
+    }
   }
-  if (!isValidDateString(date)) {
-    errors.push({
-      field: "date",
-      message: "A valid ISO date and time is required",
-    });
+
+  if (!partial || hasField("total_seats")) {
+    const seats = input["total_seats"];
+    if (!isPositiveInteger(seats)) {
+      errors.push({
+        field: "total_seats",
+        message: "Must be a positive integer",
+      });
+    } else {
+      payload.total_seats = seats;
+    }
   }
-  if (!isPositiveInteger(totalSeats)) {
-    errors.push({
-      field: "total_seats",
-      message: "Must be a positive integer",
-    });
-  }
-  if (!isValidPrice(price)) {
-    errors.push({
-      field: "price",
-      message: "Must be a nonnegative amount with at most two decimal places",
-    });
+
+  if (!partial || hasField("price")) {
+    const price = input["price"];
+    if (!isValidPrice(price)) {
+      errors.push({
+        field: "price",
+        message: "Must be a nonnegative amount with at most two decimal places",
+      });
+    } else {
+      payload.price = price;
+    }
   }
 
   if (errors.length) {
     throw new AppError(400, "Validation Error", errors);
   }
+  if (partial && !Object.keys(payload).length) {
+    throw new AppError(400, "At least one updatable field is required");
+  }
 
-  return {
-    title,
-    description,
-    category,
-    date: date as string,
-    location,
-    total_seats: totalSeats as number,
-    price: price as number,
-  };
+  return payload;
 };
 
 const createEvent = async (req: Request, res: Response, next: NextFunction) => {
@@ -77,7 +111,7 @@ const createEvent = async (req: Request, res: Response, next: NextFunction) => {
       throw new AppError(401, "Unauthorized access");
     }
 
-    const payload = validateCreateEvent(req.body);
+    const payload = validateEvent(req.body) as ICreateEvent;
     const result = await eventService.createEventIntoDB(payload, req.user.id);
 
     sendResponse(res, {
@@ -123,15 +157,7 @@ const getSingleEvent = async (
   next: NextFunction,
 ) => {
   try {
-    const rawId = req.params["id"];
-    const id =
-      typeof rawId === "string" && /^\d+$/.test(rawId) ? Number(rawId) : NaN;
-
-    if (!isPositiveInteger(id)) {
-      throw new AppError(400, "Validation Error", [
-        { field: "id", message: "ID must be a positive integer" },
-      ]);
-    }
+    const id = parseEventId(req.params["id"]);
 
     const result = await eventService.getSingleEventFromDB(id);
     if (!result) {
@@ -149,8 +175,30 @@ const getSingleEvent = async (
   }
 };
 
+const updateEvent = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseEventId(req.params["id"]);
+    if (!req.user) {
+      throw new AppError(401, "Unauthorized access");
+    }
+
+    const payload = validateEvent(req.body, true);
+    const result = await eventService.updateEventInDB(id, payload, req.user);
+
+    sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: "Event updated successfully",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const eventController = {
   createEvent,
   getAllEvents,
   getSingleEvent,
+  updateEvent,
 };

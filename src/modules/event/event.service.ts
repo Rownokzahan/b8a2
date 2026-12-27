@@ -1,4 +1,6 @@
 import { pool } from "../../db";
+import type { UserRole } from "../auth/auth.service";
+import { AppError } from "../../utils/AppError";
 
 export interface ICreateEvent {
   title: string;
@@ -68,8 +70,87 @@ const getSingleEventFromDB = async (id: number) => {
   return result.rows[0];
 };
 
+const updateEventInDB = async (
+  id: number,
+  payload: Partial<ICreateEvent>,
+  user: { id: number; role: UserRole },
+) => {
+  const client = await pool.connect();
+  let releaseError: Error | undefined;
+  try {
+    await client.query("BEGIN");
+    const event = await client.query<{ organizer_id: number }>(
+      "SELECT organizer_id FROM events WHERE id = $1 FOR UPDATE",
+      [id],
+    );
+    if (!event.rows[0]) {
+      throw new AppError(404, "Event not found");
+    }
+    if (user.role !== "organizer" || event.rows[0].organizer_id !== user.id) {
+      throw new AppError(403, "Forbidden");
+    }
+
+    const fields = [
+      "title",
+      "description",
+      "category",
+      "date",
+      "location",
+      "total_seats",
+      "price",
+    ] as const;
+    const assignments: string[] = [];
+    const values: unknown[] = [];
+    for (const field of fields) {
+      if (payload[field] !== undefined) {
+        values.push(payload[field]);
+        assignments.push(`${field} = $${values.length}`);
+      }
+    }
+
+    if (payload.total_seats !== undefined) {
+      const sold = await client.query<{ sold: string }>(
+        "SELECT COALESCE(SUM(tickets_booked), 0) AS sold FROM bookings WHERE event_id = $1 AND status = $2",
+        [id, "confirmed"],
+      );
+      const available = payload.total_seats - Number(sold.rows[0]?.sold ?? 0);
+      if (available < 0) {
+        throw new AppError(
+          400,
+          "Total seats cannot be below confirmed tickets sold",
+        );
+      }
+      values.push(available);
+      assignments.push(`available_seats = $${values.length}`);
+    }
+
+    assignments.push("updated_at = NOW()");
+    values.push(id);
+    const updated = await client.query(
+      `UPDATE events SET ${assignments.join(", ")} WHERE id = $${values.length} RETURNING *`,
+      values,
+    );
+    await client.query("COMMIT");
+    return updated.rows[0];
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      releaseError =
+        rollbackError instanceof Error
+          ? rollbackError
+          : new Error("Rollback failed");
+      console.error("Event update rollback failed:", rollbackError);
+    }
+    throw error;
+  } finally {
+    client.release(releaseError);
+  }
+};
+
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
   getSingleEventFromDB,
+  updateEventInDB,
 };
