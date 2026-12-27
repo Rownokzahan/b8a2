@@ -4,6 +4,7 @@ import express, {
   type Response,
 } from "express";
 import { authRoute } from "./modules/auth/auth.route";
+import { eventRoute } from "./modules/event/event.route";
 import errorHandler from "./middleware/error.middleware";
 
 const app: Application = express();
@@ -17,6 +18,7 @@ app.get("/", (_req: Request, res: Response) => {
 });
 
 app.use("/api/v1/auth", authRoute);
+app.use("/api/v1/events", eventRoute);
 app.use(errorHandler);
 
 export default app;
