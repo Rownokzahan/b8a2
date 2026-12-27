@@ -28,8 +28,8 @@ const bookTicketsIntoDB = async (payload: IBookTickets, attendeeId: number) => {
     if (event.organizer_id === attendeeId) {
       throw new AppError(403, "Organizers cannot book their own events");
     }
-    if (event.date.getTime() <= Date.now()) {
-      throw new AppError(400, "Event has already started");
+    if (new Date(event.date) <= new Date()) {
+      throw new AppError(400, "Event has already passed");
     }
     if (event.available_seats < tickets_booked) {
       throw new AppError(400, "Insufficient available seats for this event");
