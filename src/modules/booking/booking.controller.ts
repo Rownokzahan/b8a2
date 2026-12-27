@@ -72,7 +72,39 @@ const getUserBookings = async (
   }
 };
 
+const cancelBooking = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    if (!req.user) {
+      throw new AppError(401, "Unauthorized access");
+    }
+
+    const rawId = req.params["id"];
+    const id =
+      typeof rawId === "string" && /^\d+$/.test(rawId) ? Number(rawId) : NaN;
+    if (!isPositiveInteger(id)) {
+      throw new AppError(400, "Validation Error", [
+        { field: "id", message: "ID must be a positive integer" },
+      ]);
+    }
+
+    const result = await bookingService.cancelBookingInDB(id, req.user.id);
+    sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: "Booking cancelled successfully",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const bookingController = {
   bookTickets,
   getUserBookings,
+  cancelBooking,
 };
