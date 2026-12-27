@@ -40,7 +40,7 @@ export const initDB = async () => {
       event_id INT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
 			attendee_id INT NOT NULL REFERENCES users(id),
 			tickets_booked INT NOT NULL CHECK (tickets_booked > 0),
-			total_price INT NOT NULL CHECK (total_price >= 0), 
+			total_price NUMERIC(20, 2) NOT NULL CHECK (total_price >= 0),
 			status VARCHAR(20) DEFAULT 'confirmed' NOT NULL CHECK (status IN ('confirmed', 'cancelled')),
 			created_at TIMESTAMPTZ DEFAULT NOW(),
       updated_at TIMESTAMPTZ DEFAULT NOW()

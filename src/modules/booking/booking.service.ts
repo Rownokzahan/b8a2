@@ -1,0 +1,69 @@
+import { pool } from "../../db";
+import { AppError } from "../../utils/AppError";
+
+export interface IBookTickets {
+  event_id: number;
+  tickets_booked: number;
+}
+
+const bookTicketsIntoDB = async (payload: IBookTickets, attendeeId: number) => {
+  const { event_id, tickets_booked } = payload;
+  const client = await pool.connect();
+  let releaseError: Error | undefined;
+
+  try {
+    await client.query("BEGIN");
+    const result = await client.query<{
+      organizer_id: number;
+      date: Date;
+      available_seats: number;
+    }>(
+      "SELECT organizer_id, date, available_seats FROM events WHERE id = $1 FOR UPDATE",
+      [event_id],
+    );
+    const event = result.rows[0];
+    if (!event) {
+      throw new AppError(404, "Event not found");
+    }
+    if (event.organizer_id === attendeeId) {
+      throw new AppError(403, "Organizers cannot book their own events");
+    }
+    if (event.date.getTime() <= Date.now()) {
+      throw new AppError(400, "Event has already started");
+    }
+    if (event.available_seats < tickets_booked) {
+      throw new AppError(400, "Insufficient available seats for this event");
+    }
+
+    await client.query(
+      "UPDATE events SET available_seats = available_seats - $1, updated_at = NOW() WHERE id = $2",
+      [tickets_booked, event_id],
+    );
+    const booking = await client.query(
+      `INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price, status)
+       SELECT id, $2::integer, $3::integer, price * $3::integer, 'confirmed'
+       FROM events WHERE id = $1
+       RETURNING *`,
+      [event_id, attendeeId, tickets_booked],
+    );
+    await client.query("COMMIT");
+    return booking.rows[0];
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      releaseError =
+        rollbackError instanceof Error
+          ? rollbackError
+          : new Error("Rollback failed");
+      console.error("Booking rollback failed:", rollbackError);
+    }
+    throw error;
+  } finally {
+    client.release(releaseError);
+  }
+};
+
+export const bookingService = {
+  bookTicketsIntoDB,
+};
