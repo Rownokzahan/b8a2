@@ -91,6 +91,33 @@ const createEvent = async (req: Request, res: Response, next: NextFunction) => {
   }
 };
 
+const getAllEvents = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const search = req.query["search"];
+    if (search !== undefined && typeof search !== "string") {
+      throw new AppError(400, "Validation Error", [
+        { field: "search", message: "Search must be a string" },
+      ]);
+    }
+
+    const result = await eventService.getAllEventsFromDB(search);
+
+    sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: "Events retrieved successfully",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const eventController = {
   createEvent,
+  getAllEvents,
 };
