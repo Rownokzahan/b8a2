@@ -49,6 +49,6 @@ export const initDB = async () => {
 
     console.log("Database Connected Successfully!");
   } catch (error) {
-    console.error("Database initialization failed:", error);
+    throw error;
   }
 };
