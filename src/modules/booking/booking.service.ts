@@ -1,10 +1,6 @@
+import type { IBookTickets } from "./booking.interface";
 import { pool } from "../../db";
 import { AppError } from "../../utils/AppError";
-
-export interface IBookTickets {
-  event_id: number;
-  tickets_booked: number;
-}
 
 const bookTicketsIntoDB = async (payload: IBookTickets, attendeeId: number) => {
   const { event_id, tickets_booked } = payload;

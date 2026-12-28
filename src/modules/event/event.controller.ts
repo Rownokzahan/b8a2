@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { eventService, type ICreateEvent } from "./event.service";
+import { eventService } from "./event.service";
+import type { ICreateEvent } from "./event.interface";
 import { AppError, type ValidationIssue } from "../../utils/AppError";
 import {
   isNonEmptyString,

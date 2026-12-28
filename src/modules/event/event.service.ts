@@ -1,17 +1,7 @@
 import type { PoolClient } from "pg";
 import { pool } from "../../db";
-import type { UserRole } from "../auth/auth.service";
+import type { ICreateEvent, EventUser } from "./event.interface";
 import { AppError } from "../../utils/AppError";
-
-export interface ICreateEvent {
-  title: string;
-  description: string;
-  category: string;
-  date: string;
-  location: string;
-  total_seats: number;
-  price: number;
-}
 
 const createEventIntoDB = async (
   payload: ICreateEvent,
@@ -70,8 +60,6 @@ const getSingleEventFromDB = async (id: number) => {
 
   return result.rows[0];
 };
-
-type EventUser = { id: number; role: UserRole };
 
 const lockOwnedEvent = async (
   client: PoolClient,

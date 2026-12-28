@@ -1,19 +1,9 @@
+import type { UserRole, ISignup, ILogin } from "./auth.interface";
 import bcrypt from "bcryptjs";
 import jwt, { type SignOptions } from "jsonwebtoken";
 import config from "../../config/env";
 import { pool } from "../../db";
 import { AppError } from "../../utils/AppError";
-
-export type UserRole = "attendee" | "organizer";
-
-export interface ISignup {
-  name: string;
-  email: string;
-  password: string;
-  role: UserRole;
-}
-
-export type ILogin = Pick<ISignup, "email" | "password">;
 
 const signupUserIntoDB = async (payload: ISignup) => {
   const { name, email, password, role } = payload;

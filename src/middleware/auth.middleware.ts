@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import jwt from "jsonwebtoken";
 import config from "../config/env";
-import type { UserRole } from "../modules/auth/auth.service";
+import type { UserRole } from "../modules/auth/auth.interface";
 import { AppError } from "../utils/AppError";
 
 type AuthUser = { id: number; role: UserRole };

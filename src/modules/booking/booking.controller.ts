@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { bookingService, type IBookTickets } from "./booking.service";
+import { bookingService } from "./booking.service";
+import type { IBookTickets } from "./booking.interface";
 import { AppError, type ValidationIssue } from "../../utils/AppError";
 import { isPositiveInteger } from "../../utils/validation";
 import sendResponse from "../../utils/sendResponse";

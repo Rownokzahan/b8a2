@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { authService, type ISignup, type ILogin } from "./auth.service";
+import { authService } from "./auth.service";
+import type { ISignup, ILogin } from "./auth.interface";
 import { AppError, type ValidationIssue } from "../../utils/AppError";
 import { isNonEmptyString, isValidEmail } from "../../utils/validation";
 import sendResponse from "../../utils/sendResponse";
