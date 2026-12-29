@@ -7,7 +7,7 @@ EventHive is an event and ticket-booking platform built with Express 5, TypeScri
 | Resource | Link |
 | --- | --- |
 | Live API | [https://b8a2-drab.vercel.app/](https://b8a2-drab.vercel.app/) |
-| Interview video | [Watch Interview](YOUR_VIDEO_URL) |
+| Interview video | [https://drive.google.com/file/d/1Ff2_OJulykuMV0TFXFpImkfUpxhBVshq/view](https://drive.google.com/file/d/1Ff2_OJulykuMV0TFXFpImkfUpxhBVshq/view) |
 
 ## Setup
 
